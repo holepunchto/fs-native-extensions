@@ -2,9 +2,17 @@
   "name": "fs-native-extensions",
   "version": "1.5.5",
   "description": "Native file system extensions for advanced file operations",
-  "main": "index.js",
+  "exports": {
+    "./package": "./package.json",
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
   "files": [
     "index.js",
+    "index.d.ts",
+    "runtime.d.ts",
     "macros.h",
     "binding.c",
     "binding.js",

@@ -251,6 +251,47 @@ fs_ext_swap(uv_loop_t *loop, fs_ext_swap_t *req, const char *from, const char *t
 }
 
 static void
+fs_ext__rename_no_replace_work(uv_work_t *req) {
+  fs_ext_rename_no_replace_t *r = (fs_ext_rename_no_replace_t *) req->data;
+
+  r->result = fs_ext__rename_no_replace(r->from, r->to);
+}
+
+static void
+fs_ext__rename_no_replace_after_work(uv_work_t *req, int status) {
+  fs_ext_rename_no_replace_t *r = (fs_ext_rename_no_replace_t *) req->data;
+
+  char *from = r->from;
+  char *to = r->to;
+
+  if (r->cb) r->cb(r, r->result);
+
+  free(from);
+  free(to);
+}
+
+int
+fs_ext_rename_no_replace(uv_loop_t *loop, fs_ext_rename_no_replace_t *req, const char *from, const char *to, fs_ext_rename_no_replace_cb cb) {
+  int err;
+
+  req->from = strdup(from);
+  req->to = strdup(to);
+  req->cb = cb;
+  req->req.data = (void *) req;
+
+  err = uv_queue_work(loop, &req->req, fs_ext__rename_no_replace_work, fs_ext__rename_no_replace_after_work);
+
+  if (err < 0) {
+    free(req->from);
+    free(req->to);
+
+    return err;
+  }
+
+  return 0;
+}
+
+static void
 fs_ext__get_attr_work(uv_work_t *req) {
   fs_ext_get_attr_t *r = (fs_ext_get_attr_t *) req->data;
 

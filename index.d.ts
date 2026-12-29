@@ -52,6 +52,10 @@ export function swap(from: string, to: string): Promise<void>
 
 export function swapSync(from: string, to: string): void
 
+export function renameNoReplace(from: string, to: string): Promise<void>
+
+export function renameNoReplaceSync(from: string, to: string): void
+
 export function getAttr(fd: number, name: string): Promise<Uint8Array | null>
 
 export function getAttrSync(fd: number, name: string): Uint8Array | null

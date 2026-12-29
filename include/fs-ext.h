@@ -14,6 +14,7 @@ typedef struct fs_ext_lock_s fs_ext_lock_t;
 typedef struct fs_ext_trim_s fs_ext_trim_t;
 typedef struct fs_ext_sparse_s fs_ext_sparse_t;
 typedef struct fs_ext_swap_s fs_ext_swap_t;
+typedef struct fs_ext_rename_no_replace_s fs_ext_rename_no_replace_t;
 typedef struct fs_ext_get_attr_s fs_ext_get_attr_t;
 typedef struct fs_ext_set_attr_s fs_ext_set_attr_t;
 typedef struct fs_ext_remove_attr_s fs_ext_remove_attr_t;
@@ -25,6 +26,7 @@ typedef void (*fs_ext_lock_cb)(fs_ext_lock_t *req, int status);
 typedef void (*fs_ext_trim_cb)(fs_ext_trim_t *req, int status);
 typedef void (*fs_ext_sparse_cb)(fs_ext_sparse_t *req, int status);
 typedef void (*fs_ext_swap_cb)(fs_ext_swap_t *req, int status);
+typedef void (*fs_ext_rename_no_replace_cb)(fs_ext_rename_no_replace_t *req, int status);
 typedef void (*fs_ext_get_attr_cb)(fs_ext_get_attr_t *req, int status, const uv_buf_t *value);
 typedef void (*fs_ext_set_attr_cb)(fs_ext_set_attr_t *req, int status);
 typedef void (*fs_ext_remove_attr_cb)(fs_ext_remove_attr_t *req, int status);
@@ -84,6 +86,19 @@ struct fs_ext_swap_s {
   char *to;
 
   fs_ext_swap_cb cb;
+
+  int result;
+
+  void *data;
+};
+
+struct fs_ext_rename_no_replace_s {
+  uv_work_t req;
+
+  char *from;
+  char *to;
+
+  fs_ext_rename_no_replace_cb cb;
 
   int result;
 
@@ -174,6 +189,9 @@ fs_ext_sparse(uv_loop_t *loop, fs_ext_sparse_t *req, uv_os_fd_t fd, fs_ext_spars
 
 int
 fs_ext_swap(uv_loop_t *loop, fs_ext_swap_t *req, const char *from, const char *to, fs_ext_swap_cb cb);
+
+int
+fs_ext_rename_no_replace(uv_loop_t *loop, fs_ext_rename_no_replace_t *req, const char *from, const char *to, fs_ext_rename_no_replace_cb cb);
 
 int
 fs_ext_get_attr(uv_loop_t *loop, fs_ext_get_attr_t *req, uv_os_fd_t fd, const char *name, fs_ext_get_attr_cb cb);

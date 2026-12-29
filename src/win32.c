@@ -239,6 +239,11 @@ fs_ext__swap(const char *from, const char *to) {
   return 0;
 }
 
+int
+fs_ext__rename_no_replace(const char *from, const char *to) {
+  return UV_ENOSYS;
+}
+
 static int
 fs_ext__stream_name(const char *name, WCHAR unicode_name[MAX_PATH], UNICODE_STRING *object_name) {
   unicode_name[0] = L':';

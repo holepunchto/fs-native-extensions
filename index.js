@@ -241,6 +241,37 @@ exports.swapSync = function swapSync(from, to) {
   binding.swapSync(from, to)
 }
 
+exports.renameNoReplace = function renameNoReplace(from, to) {
+  const req = {
+    handle: null,
+    resolve: null,
+    reject: null
+  }
+
+  const promise = new Promise((resolve, reject) => {
+    req.resolve = resolve
+    req.reject = reject
+  })
+
+  try {
+    validatePath('from', from)
+    validatePath('to', to)
+
+    req.handle = binding.renameNoReplace(from, to, req, onwork)
+  } catch (err) {
+    return Promise.reject(err)
+  }
+
+  return promise
+}
+
+exports.renameNoReplaceSync = function renameNoReplaceSync(from, to) {
+  validatePath('from', from)
+  validatePath('to', to)
+
+  binding.renameNoReplaceSync(from, to)
+}
+
 exports.getAttr = function getAttr(fd, name) {
   const req = {
     handle: null,
@@ -365,6 +396,17 @@ exports.listAttrs = function listAttrs(fd) {
 
 exports.listAttrsSync = function listAttrsSync(fd) {
   return binding.listAttrsSync(fd)
+}
+
+// The path is passed on as a C string, so a NUL would make it name another file.
+function validatePath(name, path) {
+  if (typeof path !== 'string') {
+    throw new TypeError(`The "${name}" argument must be a string`)
+  }
+
+  if (path.includes('\0')) {
+    throw new TypeError(`The "${name}" argument must not contain null bytes`)
+  }
 }
 
 // The name is passed on as a C string, so a NUL would cut it short.

@@ -123,6 +123,20 @@ On macOS and Linux, the swap is performed atomically.
 
 Synchronous version of `swap()`.
 
+#### `await renameNoReplace(from, to)`
+
+Rename `from` to `to`, failing with `EEXIST` if anything already exists at `to`.
+
+On macOS and Linux, the check and the rename are performed as a single atomic operation. There is no fallback to an ordinary rename: If the platform or file system doesn't support the operation, it fails with the error of the operating system, such as `ENOSYS`, `EINVAL`, or `ENOTSUP`.
+
+Note that `EEXIST` doesn't imply that the file system supports the operation. Linux checks for an existing `to` before it asks the file system, so only a successful rename shows support.
+
+On Windows, the operation is not supported and always fails with `ENOSYS`.
+
+#### `renameNoReplaceSync(from, to)`
+
+Synchronous version of `renameNoReplace()`.
+
 #### `const value = await getAttr(fd, name)`
 
 Get the value of the extended file attribute `name`. If the attribute doesn't exist, `null` is returned.

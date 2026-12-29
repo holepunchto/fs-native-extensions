@@ -89,6 +89,18 @@ typedef struct {
 } fs_ext_js_swap_t;
 
 typedef struct {
+  fs_ext_rename_no_replace_t req;
+
+  js_env_t *env;
+  js_ref_t *ctx;
+  js_ref_t *cb;
+
+  bool exiting;
+
+  js_deferred_teardown_t *teardown;
+} fs_ext_js_rename_no_replace_t;
+
+typedef struct {
   fs_ext_get_attr_t req;
 
   js_env_t *env;
@@ -313,6 +325,61 @@ fs_ext_js__on_swap(fs_ext_swap_t *req, int status) {
   int err;
 
   fs_ext_js_swap_t *r = (fs_ext_js_swap_t *) req;
+
+  js_env_t *env = r->env;
+
+  js_deferred_teardown_t *teardown = r->teardown;
+
+  js_handle_scope_t *scope;
+  err = js_open_handle_scope(env, &scope);
+  assert(err == 0);
+
+  js_value_t *argv[1];
+
+  js_value_t *ctx;
+  err = js_get_reference_value(env, r->ctx, &ctx);
+  assert(err == 0);
+
+  js_value_t *callback;
+  err = js_get_reference_value(env, r->cb, &callback);
+  assert(err == 0);
+
+  err = js_delete_reference(env, r->cb);
+  assert(err == 0);
+
+  err = js_delete_reference(env, r->ctx);
+  assert(err == 0);
+
+  if (req->result < 0) {
+    js_value_t *code;
+    err = js_create_string_utf8(env, (const utf8_t *) uv_err_name(req->result), -1, &code);
+    assert(err == 0);
+
+    js_value_t *message;
+    err = js_create_string_utf8(env, (const utf8_t *) uv_strerror(req->result), -1, &message);
+    assert(err == 0);
+
+    err = js_create_error(env, code, message, &argv[0]);
+    assert(err == 0);
+  } else {
+    err = js_get_null(env, &argv[0]);
+    assert(err == 0);
+  }
+
+  if (!r->exiting) js_call_function_with_checkpoint(env, ctx, callback, 1, argv, NULL);
+
+  err = js_close_handle_scope(env, scope);
+  assert(err == 0);
+
+  err = js_finish_deferred_teardown_callback(teardown);
+  assert(err == 0);
+}
+
+static void
+fs_ext_js__on_rename_no_replace(fs_ext_rename_no_replace_t *req, int status) {
+  int err;
+
+  fs_ext_js_rename_no_replace_t *r = (fs_ext_js_rename_no_replace_t *) req;
 
   js_env_t *env = r->env;
 
@@ -1341,6 +1408,98 @@ fs_ext_js_swap_sync(js_env_t *env, js_callback_info_t *info) {
 }
 
 static js_value_t *
+fs_ext_js_rename_no_replace(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 4;
+  js_value_t *argv[4];
+
+  err = js_get_callback_info(env, info, &argc, argv, NULL, NULL);
+  assert(err == 0);
+
+  assert(argc == 4);
+
+  fs_ext_js_string_buffer_t from_buffer;
+  utf8_t *from = fs_ext_js__get_string(env, argv[0], from_buffer);
+
+  fs_ext_js_string_buffer_t to_buffer;
+  utf8_t *to = fs_ext_js__get_string(env, argv[1], to_buffer);
+
+  js_value_t *handle;
+
+  fs_ext_js_rename_no_replace_t *req;
+  err = js_create_arraybuffer(env, sizeof(fs_ext_js_rename_no_replace_t), (void **) &req, &handle);
+  assert(err == 0);
+
+  uv_loop_t *loop;
+  err = js_get_env_loop(env, &loop);
+  assert(err == 0);
+
+  err = fs_ext_rename_no_replace(
+    loop,
+    (fs_ext_rename_no_replace_t *) req,
+    (const char *) from,
+    (const char *) to,
+    fs_ext_js__on_rename_no_replace
+  );
+
+  fs_ext_js__free_string(from, from_buffer);
+  fs_ext_js__free_string(to, to_buffer);
+
+  if (err < 0) {
+    err = js_throw_error(env, uv_err_name(err), uv_strerror(err));
+    assert(err == 0);
+
+    return NULL;
+  }
+
+  req->env = env;
+  req->exiting = false;
+
+  err = js_create_reference(env, argv[2], 1, &req->ctx);
+  assert(err == 0);
+
+  err = js_create_reference(env, argv[3], 1, &req->cb);
+  assert(err == 0);
+
+  err = js_add_deferred_teardown_callback(env, fs_ext_js__on_teardown, (void *) &req->exiting, &req->teardown);
+  assert(err == 0);
+
+  return handle;
+}
+
+static js_value_t *
+fs_ext_js_rename_no_replace_sync(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 2;
+  js_value_t *argv[2];
+
+  err = js_get_callback_info(env, info, &argc, argv, NULL, NULL);
+  assert(err == 0);
+
+  assert(argc == 2);
+
+  fs_ext_js_string_buffer_t from_buffer;
+  utf8_t *from = fs_ext_js__get_string(env, argv[0], from_buffer);
+
+  fs_ext_js_string_buffer_t to_buffer;
+  utf8_t *to = fs_ext_js__get_string(env, argv[1], to_buffer);
+
+  err = fs_ext__rename_no_replace((const char *) from, (const char *) to);
+
+  fs_ext_js__free_string(from, from_buffer);
+  fs_ext_js__free_string(to, to_buffer);
+
+  if (err < 0) {
+    err = js_throw_error(env, uv_err_name(err), uv_strerror(err));
+    assert(err == 0);
+  }
+
+  return NULL;
+}
+
+static js_value_t *
 fs_ext_js_get_attr(js_env_t *env, js_callback_info_t *info) {
   int err;
 
@@ -1894,6 +2053,8 @@ fs_ext_js_exports(js_env_t *env, js_value_t *exports) {
   V("sparseSync", fs_ext_js_sparse_sync)
   V("swap", fs_ext_js_swap)
   V("swapSync", fs_ext_js_swap_sync)
+  V("renameNoReplace", fs_ext_js_rename_no_replace)
+  V("renameNoReplaceSync", fs_ext_js_rename_no_replace_sync)
   V("getAttr", fs_ext_js_get_attr)
   V("getAttrSync", fs_ext_js_get_attr_sync)
   V("setAttr", fs_ext_js_set_attr)

@@ -1,4 +1,5 @@
 require('./test/attr')
 require('./test/lock')
+require('./test/rename-no-replace')
 require('./test/swap')
 require('./test/trim')

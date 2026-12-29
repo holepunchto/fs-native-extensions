@@ -119,6 +119,13 @@ fs_ext__swap(const char *from, const char *to) {
 }
 
 int
+fs_ext__rename_no_replace(const char *from, const char *to) {
+  int res = renameatx_np(AT_FDCWD, from, AT_FDCWD, to, RENAME_EXCL);
+
+  return res == -1 ? uv_translate_sys_error(errno) : res;
+}
+
+int
 fs_ext__get_attr(uv_os_fd_t fd, const char *name, uv_buf_t *value) {
   int res = fgetxattr(fd, name, NULL, 0, 0, 0);
 
